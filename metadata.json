@@ -1,0 +1,6 @@
+{
+  "name": "Aethelgard — Xadrez Vivo 3D",
+  "description": "Xadrez 3D dinâmico com peças vivas articuladas, batalhas em tempo real, efeitos visuais épicos e multiplayer online.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

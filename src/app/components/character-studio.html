@@ -1,0 +1,680 @@
+<div class="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-3 sm:p-6">
+  <div
+    class="w-full max-w-6xl h-[88vh] rounded-2xl bg-stone-950 border border-white/15 flex flex-col overflow-hidden shadow-2xl"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Oficina de Personagens e Temas"
+  >
+    <!-- Header Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 border-b border-white/10">
+      <div>
+        <h2 class="font-display text-lg sm:text-xl font-bold text-amber-100">
+          Personagens e Temas
+        </h2>
+        <p class="text-xs text-stone-400 mt-0.5">
+          Brancas: {{ registry.whiteLoadout().label }} · Pretas: {{ registry.blackLoadout().label }}
+        </p>
+      </div>
+
+      <!-- Studio Mode Tabs -->
+      <div class="flex items-center gap-1 p-1 rounded-lg bg-stone-900 border border-white/10">
+        <button
+          type="button"
+          (click)="activeTab.set('themes')"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          [class.bg-amber-500]="activeTab() === 'themes'"
+          [class.text-stone-950]="activeTab() === 'themes'"
+          [class.text-stone-300]="activeTab() !== 'themes'"
+        >
+          <mat-icon class="!text-sm !w-4 !h-4">groups</mat-icon>
+          <span>Escolher Temas</span>
+        </button>
+        <button
+          type="button"
+          (click)="activeTab.set('mix')"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          [class.bg-amber-500]="activeTab() === 'mix'"
+          [class.text-stone-950]="activeTab() === 'mix'"
+          [class.text-stone-300]="activeTab() !== 'mix'"
+        >
+          <mat-icon class="!text-sm !w-4 !h-4">tune</mat-icon>
+          <span>Montar Elenco Livre</span>
+        </button>
+        <button
+          type="button"
+          (click)="startNewTheme()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          [class.bg-amber-500]="activeTab() === 'creator'"
+          [class.text-stone-950]="activeTab() === 'creator'"
+          [class.text-stone-300]="activeTab() !== 'creator'"
+        >
+          <mat-icon class="!text-sm !w-4 !h-4">add_circle_outline</mat-icon>
+          <span>Criar Tema</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        (click)="close()"
+        aria-label="Fechar seleção de personagens"
+        class="p-2 rounded-lg text-stone-400 hover:text-stone-100 hover:bg-white/5 cursor-pointer flex items-center"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <!-- Editing Side Switcher Sub-bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-stone-900/60 border-b border-white/10">
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-stone-400">Editando lado:</span>
+        <div class="flex items-center gap-1 p-0.5 rounded-lg bg-stone-950 border border-white/10">
+          <button
+            type="button"
+            (click)="setSide('w')"
+            [disabled]="lockedSide() === 'b'"
+            class="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40"
+            [class.bg-stone-100]="editingSide() === 'w'"
+            [class.text-stone-950]="editingSide() === 'w'"
+            [class.text-stone-300]="editingSide() !== 'w'"
+          >
+            <span class="w-2.5 h-2.5 rounded-xs bg-stone-100 border border-amber-500"></span>
+            <span>Brancas · {{ registry.whiteLoadout().label }}</span>
+          </button>
+          <button
+            type="button"
+            (click)="setSide('b')"
+            [disabled]="lockedSide() === 'w'"
+            class="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40"
+            [class.bg-stone-800]="editingSide() === 'b'"
+            [class.text-amber-200]="editingSide() === 'b'"
+            [class.text-stone-400]="editingSide() !== 'b'"
+          >
+            <span class="w-2.5 h-2.5 rounded-xs bg-stone-950 border border-red-500"></span>
+            <span>Pretas · {{ registry.blackLoadout().label }}</span>
+          </button>
+        </div>
+      </div>
+
+      @if (lockedSide()) {
+        <span class="text-xs text-amber-300">
+          Partida online ativa — alterações sincronizam ao vivo com o oponente
+        </span>
+      } @else {
+        <span class="text-xs text-stone-400">
+          Combine qualquer universo contra qualquer outro ou misture peças individuais
+        </span>
+      }
+    </div>
+
+    <!-- Main Scrollable Body -->
+    <div class="flex-1 overflow-y-auto thin-scroll p-5">
+      <!-- TAB 1: PICK FULL THEME / MATCHUP -->
+      @if (activeTab() === 'themes') {
+        <div class="space-y-6">
+          <!-- Featured Crossover Matchups -->
+          @if (!lockedSide()) {
+            <div class="space-y-2.5">
+              <h3 class="text-xs font-semibold text-stone-300">Confrontos Rápidos</h3>
+              <div class="flex flex-wrap gap-2">
+                @for (m of featuredMatchups; track m.id) {
+                  <button
+                    type="button"
+                    (click)="applyMatchup(m.whiteId, m.blackId)"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-white/10 hover:border-amber-500/40 text-xs text-stone-200 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <mat-icon class="!text-sm !w-4 !h-4 text-amber-400">bolt</mat-icon>
+                    <span>{{ m.label }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Alignment Filter Tabs -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div class="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-stone-900 border border-white/10">
+              @for (key of alignmentKeys; track key) {
+                <button
+                  type="button"
+                  (click)="alignmentFilter.set(key)"
+                  class="px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  [class.bg-stone-700]="alignmentFilter() === key"
+                  [class.text-amber-200]="alignmentFilter() === key"
+                  [class.text-stone-400]="alignmentFilter() !== key"
+                >
+                  {{ alignmentLabels[key] }}
+                </button>
+              }
+            </div>
+            <span class="text-xs text-stone-500 font-mono-tabular">
+              {{ filteredFactions().length }} temas disponíveis
+            </span>
+          </div>
+
+          <!-- Themes Grid -->
+          @if (filteredFactions().length === 0) {
+            <div class="py-14 text-center space-y-3 border border-white/10 rounded-xl bg-stone-900/40">
+              <p class="text-sm text-stone-400">
+                Você ainda não criou nenhum tema personalizado.
+              </p>
+              <button
+                type="button"
+                (click)="startNewTheme()"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-semibold cursor-pointer"
+              >
+                <mat-icon class="!text-base !w-4 !h-4">add</mat-icon>
+                <span>Criar Primeiro Tema</span>
+              </button>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              @for (faction of filteredFactions(); track faction.id) {
+                @let isEquipped = currentLoadout().factionId === faction.id;
+                <div
+                  class="rounded-xl bg-stone-900/80 border p-4 flex flex-col justify-between gap-3 transition-colors"
+                  [class.border-amber-400]="isEquipped"
+                  [class.border-white/10]="!isEquipped"
+                >
+                  <div class="space-y-2.5">
+                    <!-- Color strip -->
+                    <div class="flex items-center gap-1 h-1.5 rounded-full overflow-hidden">
+                      @for (r of roles; track r.symbol) {
+                        <span
+                          class="flex-1 h-full"
+                          [style.background-color]="faction.pieces[r.symbol].colors.primary"
+                        ></span>
+                      }
+                    </div>
+
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 class="font-display text-base font-bold text-stone-100 leading-snug">
+                          {{ faction.name }}
+                        </h4>
+                        <div class="text-xs text-stone-400 mt-0.5">
+                          <span>{{ faction.universe }}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>{{ alignmentLabels[faction.alignment] }}</span>
+                        </div>
+                      </div>
+
+                      @if (faction.isCustom) {
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            (click)="editCustomTheme(faction, $event)"
+                            aria-label="Editar tema"
+                            class="p-1.5 rounded-md text-stone-400 hover:text-amber-300 hover:bg-white/5 cursor-pointer"
+                          >
+                            <mat-icon class="!text-base !w-4 !h-4">edit</mat-icon>
+                          </button>
+                          <button
+                            type="button"
+                            (click)="removeCustomTheme(faction.id, $event)"
+                            aria-label="Excluir tema"
+                            class="p-1.5 rounded-md text-stone-400 hover:text-red-400 hover:bg-white/5 cursor-pointer"
+                          >
+                            <mat-icon class="!text-base !w-4 !h-4">delete</mat-icon>
+                          </button>
+                        </div>
+                      }
+                    </div>
+
+                    <p class="text-xs text-stone-400 leading-relaxed">
+                      {{ faction.description }}
+                    </p>
+
+                    <div class="grid grid-cols-2 gap-x-3 gap-y-1 pt-2 border-t border-white/10 text-[11px]">
+                      @for (r of roles; track r.symbol) {
+                        <div class="truncate text-stone-300">
+                          <span class="text-stone-500 font-medium">{{ r.short }}:</span>
+                          {{ faction.pieces[r.symbol].name }}
+                        </div>
+                      }
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    (click)="selectFactionForCurrentSide(faction.id)"
+                    class="w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    [class.bg-amber-500]="isEquipped"
+                    [class.text-stone-950]="isEquipped"
+                    [class.bg-stone-800]="!isEquipped"
+                    [class.hover:bg-stone-700]="!isEquipped"
+                    [class.text-stone-100]="!isEquipped"
+                  >
+                    <mat-icon class="!text-sm !w-4 !h-4">
+                      {{ isEquipped ? 'check_circle' : 'shield' }}
+                    </mat-icon>
+                    <span>
+                      {{
+                        isEquipped
+                          ? 'Equipado nas ' + (editingSide() === 'w' ? 'Brancas' : 'Pretas')
+                          : 'Usar nas ' + (editingSide() === 'w' ? 'Brancas' : 'Pretas')
+                      }}
+                    </span>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- TAB 2: FREE MIX-AND-MATCH BUILDER -->
+      @if (activeTab() === 'mix') {
+        <div class="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5 items-start">
+          <!-- Left: 6 Active Piece Slots -->
+          <div class="space-y-3">
+            <h3 class="text-xs font-semibold text-stone-300">
+              Peças das {{ editingSide() === 'w' ? 'Brancas' : 'Pretas' }}
+            </h3>
+            <div class="space-y-2">
+              @for (r of roles; track r.symbol) {
+                @let piece = currentLoadout().pieces[r.symbol];
+                @let isSel = selectedSlot() === r.symbol;
+                <button
+                  type="button"
+                  (click)="selectedSlot.set(r.symbol)"
+                  class="w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-3"
+                  [class.bg-stone-900]="isSel"
+                  [class.border-amber-400]="isSel"
+                  [class.bg-stone-900/40]="!isSel"
+                  [class.border-white/10]="!isSel"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div
+                      class="w-9 h-9 rounded-lg shrink-0 border border-white/20 flex items-center justify-center text-xs font-bold text-white"
+                      [style.background-color]="piece.colors.primary"
+                    >
+                      {{ r.short }}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-stone-100 truncate">
+                        {{ piece.name }}
+                      </div>
+                      <div class="text-[11px] text-stone-400 truncate">
+                        {{ r.label }} · {{ piece.factionName }}
+                      </div>
+                    </div>
+                  </div>
+                  <mat-icon class="!text-base !w-4 !h-4 text-stone-500 shrink-0">
+                    chevron_right
+                  </mat-icon>
+                </button>
+              }
+            </div>
+
+            <!-- Selected Slot Movement & Attack Tuning -->
+            <div class="p-4 rounded-xl bg-stone-900 border border-white/10 space-y-3">
+              <div class="text-xs font-semibold text-amber-200">
+                Estilo de {{ activeSlotPiece().name }} ({{ roleLabel(selectedSlot()) }})
+              </div>
+              <div class="space-y-2">
+                <label class="block text-[11px] text-stone-400">
+                  Movimento Característico
+                  <select
+                    [value]="activeSlotPiece().moveStyle"
+                    (change)="onSlotMoveStyleChange($event)"
+                    class="mt-1 w-full px-2.5 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+                  >
+                    @for (ms of moveStyleKeys; track ms) {
+                      <option [value]="ms">{{ moveStyleLabels[ms] }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="block text-[11px] text-stone-400">
+                  Ataque Característico ({{ activeSlotPiece().attackName }})
+                  <select
+                    [value]="activeSlotPiece().attackStyle"
+                    (change)="onSlotAttackStyleChange($event)"
+                    class="mt-1 w-full px-2.5 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+                  >
+                    @for (atkStyle of attackStyleKeys; track atkStyle) {
+                      <option [value]="atkStyle">{{ attackStyleLabels[atkStyle] }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: All Characters Catalog -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="flex-1 min-w-[200px] relative">
+                <input
+                  type="text"
+                  [formControl]="searchControl"
+                  placeholder="Buscar personagem, universo ou golpe..."
+                  class="w-full px-3.5 py-2 rounded-lg bg-stone-900 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+              <select
+                [value]="poolFactionFilter()"
+                (change)="onPoolFactionChange($event)"
+                class="px-3 py-2 rounded-lg bg-stone-900 border border-white/15 text-xs text-stone-200 focus:outline-none focus:border-amber-400"
+              >
+                <option value="all">Todos os Universos</option>
+                @for (f of registry.allFactions(); track f.id) {
+                  <option [value]="f.id">{{ f.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="text-xs text-stone-400">
+              Clique em um personagem para colocá-lo como
+              <strong class="text-amber-200">{{ roleLabel(selectedSlot()) }}</strong>
+              das {{ editingSide() === 'w' ? 'Brancas' : 'Pretas' }}.
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              @for (char of filteredCharacters(); track char.id + '_' + $index) {
+                @let isAssigned = activeSlotPiece().id === char.id;
+                <button
+                  type="button"
+                  (click)="draftCharacterIntoSlot(char)"
+                  class="text-left p-3 rounded-xl border transition-colors cursor-pointer space-y-1.5"
+                  [class.bg-stone-800]="isAssigned"
+                  [class.border-amber-400]="isAssigned"
+                  [class.bg-stone-900/70]="!isAssigned"
+                  [class.hover:bg-stone-900]="!isAssigned"
+                  [class.border-white/10]="!isAssigned"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-stone-100 truncate">
+                      {{ char.name }}
+                    </span>
+                    <span class="flex items-center gap-0.5 shrink-0">
+                      <span
+                        class="w-2.5 h-2.5 rounded-xs border border-white/20"
+                        [style.background-color]="char.colors.primary"
+                      ></span>
+                      <span
+                        class="w-2.5 h-2.5 rounded-xs border border-white/20"
+                        [style.background-color]="char.colors.glow"
+                      ></span>
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-stone-400 truncate">
+                    {{ char.factionName }}
+                  </div>
+                  <div class="text-[11px] text-stone-500 truncate">
+                    {{ moveStyleLabels[char.moveStyle] }} · {{ char.attackName }}
+                  </div>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- TAB 3: CREATE / EDIT CUSTOM THEME -->
+      @if (activeTab() === 'creator') {
+        <div class="space-y-5">
+          @if (creatorSavedNotice()) {
+            <div class="px-4 py-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-xs text-emerald-200 flex items-center justify-between">
+              <span>{{ creatorSavedNotice() }}</span>
+              <button
+                type="button"
+                (click)="close()"
+                class="text-emerald-100 underline font-medium cursor-pointer"
+              >
+                Ir ao Tabuleiro
+              </button>
+            </div>
+          }
+
+          <!-- Theme Meta Form -->
+          <form
+            [formGroup]="themeMetaForm"
+            class="grid grid-cols-1 md:grid-cols-4 gap-3 p-4 rounded-xl bg-stone-900/70 border border-white/10"
+          >
+            <label class="block text-xs text-stone-300">
+              Nome do Tema
+              <input
+                type="text"
+                formControlName="name"
+                placeholder="Ex: Cavaleiros do Zodíaco"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+            <label class="block text-xs text-stone-300">
+              Universo
+              <input
+                type="text"
+                formControlName="universe"
+                placeholder="Ex: Anime"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+            <label class="block text-xs text-stone-300">
+              Categoria
+              <select
+                formControlName="alignment"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                <option value="custom">Meus Temas</option>
+                <option value="herois">Heróis</option>
+                <option value="viloes">Vilões</option>
+                <option value="fantasia">Fantasia</option>
+                <option value="scifi">Sci-Fi</option>
+                <option value="animacao">Clássicos & HQ</option>
+                <option value="realeza">Princesas</option>
+              </select>
+            </label>
+            <div class="flex flex-col justify-end">
+              <span class="text-xs text-stone-300 mb-1">Clonar Base de</span>
+              <div class="flex items-center gap-1.5">
+                <select
+                  formControlName="cloneFromId"
+                  class="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-200 focus:outline-none focus:border-amber-400"
+                >
+                  @for (f of registry.allFactions(); track f.id) {
+                    <option [value]="f.id">{{ f.name }}</option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  (click)="cloneBaseFactionIntoCreator()"
+                  class="px-2.5 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs text-stone-200 whitespace-nowrap cursor-pointer"
+                >
+                  Copiar
+                </button>
+              </div>
+            </div>
+            <label class="block text-xs text-stone-300 md:col-span-4">
+              Descrição curta
+              <input
+                type="text"
+                formControlName="description"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+          </form>
+
+          <!-- Piece Selector Strip -->
+          <div class="flex flex-wrap items-center gap-2">
+            @for (r of roles; track r.symbol) {
+              @let dp = draftPieces()[r.symbol];
+              <button
+                type="button"
+                (click)="selectCreatorRole(r.symbol)"
+                class="flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                [class.bg-amber-500]="creatorRole() === r.symbol"
+                [class.text-stone-950]="creatorRole() === r.symbol"
+                [class.border-amber-400]="creatorRole() === r.symbol"
+                [class.bg-stone-900]="creatorRole() !== r.symbol"
+                [class.text-stone-200]="creatorRole() !== r.symbol"
+                [class.border-white/10]="creatorRole() !== r.symbol"
+              >
+                <span
+                  class="w-2.5 h-2.5 rounded-xs border border-black/30"
+                  [style.background-color]="dp.colors.primary"
+                ></span>
+                <span>{{ r.label }}: {{ dp.name }}</span>
+              </button>
+            }
+          </div>
+
+          <!-- Active Piece Detail Editor -->
+          <form
+            [formGroup]="pieceEditForm"
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5 rounded-xl bg-stone-900/70 border border-white/10"
+          >
+            <label class="block text-xs text-stone-300">
+              Nome do Personagem ({{ roleLabel(creatorRole()) }})
+              <input
+                type="text"
+                formControlName="name"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+            <label class="block text-xs text-stone-300">
+              Título / Classe
+              <input
+                type="text"
+                formControlName="title"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+            <label class="block text-xs text-stone-300">
+              Nome do Ataque Especial
+              <input
+                type="text"
+                formControlName="attackName"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+
+            <label class="block text-xs text-stone-300">
+              Corpo / Silhueta 3D
+              <select
+                formControlName="silhouette"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                @for (opt of silhouetteOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="block text-xs text-stone-300">
+              Elmo / Cabeça / Chapéu
+              <select
+                formControlName="headgear"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                @for (opt of headgearOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="block text-xs text-stone-300">
+              Arma / Item
+              <select
+                formControlName="weapon"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                @for (opt of weaponOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="block text-xs text-stone-300">
+              Acessório
+              <select
+                formControlName="accessory"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                @for (opt of accessoryOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="block text-xs text-stone-300">
+              Animação de Movimento
+              <select
+                formControlName="moveStyle"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                @for (ms of moveStyleKeys; track ms) {
+                  <option [value]="ms">{{ moveStyleLabels[ms] }}</option>
+                }
+              </select>
+            </label>
+            <label class="block text-xs text-stone-300">
+              Animação de Ataque
+              <select
+                formControlName="attackStyle"
+                class="mt-1 w-full px-3 py-2 rounded-lg bg-stone-950 border border-white/15 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+              >
+                @for (atkStyle of attackStyleKeys; track atkStyle) {
+                  <option [value]="atkStyle">{{ attackStyleLabels[atkStyle] }}</option>
+                }
+              </select>
+            </label>
+
+            <!-- Color Pickers -->
+            <div class="sm:col-span-2 lg:col-span-3 grid grid-cols-2 sm:grid-cols-6 gap-3 pt-2 border-t border-white/10 items-center">
+              <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-stone-950 border border-white/10 text-[11px] text-stone-300">
+                <span>Principal</span>
+                <input type="color" formControlName="primary" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-stone-950 border border-white/10 text-[11px] text-stone-300">
+                <span>Secundária</span>
+                <input type="color" formControlName="secondary" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-stone-950 border border-white/10 text-[11px] text-stone-300">
+                <span>Detalhes</span>
+                <input type="color" formControlName="accent" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-stone-950 border border-white/10 text-[11px] text-stone-300">
+                <span>Energia</span>
+                <input type="color" formControlName="glow" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-stone-950 border border-white/10 text-[11px] text-stone-300">
+                <span>Rosto/Pele</span>
+                <input type="color" formControlName="skin" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              </label>
+              <label class="block text-[11px] text-stone-300">
+                <span>Escala {{ pieceEditForm.controls.scale.value }}x</span>
+                <input
+                  type="range"
+                  min="0.75"
+                  max="1.2"
+                  step="0.02"
+                  formControlName="scale"
+                  class="w-full accent-amber-500 mt-1"
+                />
+              </label>
+            </div>
+          </form>
+
+          <div class="flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              (click)="saveTheme(false)"
+              class="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 text-xs font-semibold cursor-pointer"
+            >
+              <mat-icon class="!text-base !w-4 !h-4">save</mat-icon>
+              <span>Salvar Tema</span>
+            </button>
+            <button
+              type="button"
+              (click)="saveTheme(true)"
+              class="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-semibold cursor-pointer"
+            >
+              <mat-icon class="!text-base !w-4 !h-4">check</mat-icon>
+              <span>
+                Salvar e Equipar nas {{ editingSide() === 'w' ? 'Brancas' : 'Pretas' }}
+              </span>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</div>
